@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>StyleSense AI — Your Personal Fashion Advisor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #13131a;
+    --surface2: #1c1c26;
+    --surface3: #252534;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.14);
+    --gold: #c9a84c;
+    --gold2: #e8c96b;
+    --gold-glow: rgba(201,168,76,0.18);
+    --text: #f0ede8;
+    --text2: #a09b93;
+    --text3: #6b6660;
+    --accent: #b87333;
+    --pink: #d4849a;
+    --teal: #5fb3a8;
+    --radius: 16px;
+    --radius-sm: 10px;
+    --font-display: 'Playfair Display', Georgia, serif;
+    --font-body: 'DM Sans', system-ui, sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: var(--font-body);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+    line-height: 1.6;
+  }
+
+  /* === GRAIN OVERLAY === */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    background-size: 200px;
+    opacity: 0.6;
+  }
+
+  /* === AMBIENT LIGHT === */
+  .ambient {
+    position: fixed; top: -200px; left: 50%; transform: translateX(-50%);
+    width: 800px; height: 400px;
+    background: radial-gradient(ellipse, rgba(201,168,76,0.07) 0%, transparent 70%);
+    pointer-events: none; z-index: 0;
+  }
+
+  /* === LAYOUT === */
+  .app-wrapper {
+    position: relative; z-index: 1;
+    max-width: 1100px; margin: 0 auto;
+    padding: 0 24px;
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    grid-template-rows: auto 1fr;
+    gap: 0;
+    min-height: 100vh;
+  }
+
+  /* === HEADER === */
+  header {
+    grid-column: 1 / -1;
+    padding: 32px 0 24px;
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 0;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 12px;
+  }
+  .brand-icon {
+    width: 40px; height: 40px;
+    background: linear-gradient(135deg, var(--gold), var(--accent));
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+  }
+  .brand-name {
+    font-family: var(--font-display);
+    font-size: 22px; font-weight: 700;
+    letter-spacing: -0.3px;
+  }
+  .brand-name span { color: var(--gold); }
+  .brand-tagline { font-size: 11px; color: var(--text3); letter-spacing: 0.1em; text-transform: uppercase; margin-top: 1px; }
+  .header-badge {
+    font-size: 11px; color: var(--gold);
+    border: 1px solid var(--gold);
+    padding: 4px 12px; border-radius: 20px;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    opacity: 0.8;
+  }
+
+  /* === LEFT PANEL === */
+  .left-panel {
+    grid-column: 1;
+    padding: 28px 28px 28px 0;
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 20px;
+  }
+
+  .panel-title {
+    font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em;
+    color: var(--text3); font-weight: 500;
+  }
+
+  /* Upload Zone */
+  .upload-zone {
+    border: 1.5px dashed var(--border2);
+    border-radius: var(--radius);
+    padding: 28px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    background: var(--surface);
+    position: relative; overflow: hidden;
+  }
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--gold);
+    background: rgba(201,168,76,0.04);
+  }
+  .upload-zone input[type=file] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+  .upload-icon {
+    font-size: 32px; margin-bottom: 10px;
+    filter: grayscale(0.3);
+  }
+  .upload-zone h3 { font-size: 14px; font-weight: 500; color: var(--text); margin-bottom: 4px; }
+  .upload-zone p { font-size: 12px; color: var(--text3); }
+  .upload-preview {
+    display: none;
+    width: 100%; aspect-ratio: 3/4;
+    border-radius: var(--radius-sm);
+    object-fit: cover; object-position: top;
+    border: 1px solid var(--border2);
+    margin-top: 12px;
+  }
+
+  /* Selects & Controls */
+  .form-group { display: flex; flex-direction: column; gap: 8px; }
+  label { font-size: 12px; color: var(--text2); letter-spacing: 0.05em; text-transform: uppercase; font-weight: 500; }
+
+  select, input[type=text] {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-sm);
+    padding: 11px 14px;
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 14px;
+    appearance: none;
+    -webkit-appearance: none;
+    outline: none;
+    transition: border-color 0.2s;
+    cursor: pointer;
+  }
+  select:focus, input[type=text]:focus { border-color: var(--gold); }
+  .select-wrap { position: relative; }
+  .select-wrap::after {
+    content: '▾'; position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+    color: var(--gold); font-size: 12px; pointer-events: none;
+  }
+
+  /* Skin/body buttons */
+  .chip-group { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    padding: 6px 14px; border-radius: 20px; font-size: 12px;
+    border: 1px solid var(--border2); background: var(--surface);
+    color: var(--text2); cursor: pointer; transition: all 0.2s;
+    font-family: var(--font-body);
+  }
+  .chip:hover { border-color: var(--gold); color: var(--gold); }
+  .chip.active { background: var(--gold-glow); border-color: var(--gold); color: var(--gold); }
+
+  /* CTA Button */
+  .btn-analyze {
+    width: 100%;
+    padding: 14px;
+    background: linear-gradient(135deg, var(--gold), var(--accent));
+    border: none; border-radius: var(--radius-sm);
+    color: #0a0a0f; font-family: var(--font-display);
+    font-size: 16px; font-weight: 700;
+    cursor: pointer; position: relative; overflow: hidden;
+    transition: all 0.3s ease;
+    letter-spacing: 0.3px;
+  }
+  .btn-analyze:hover { transform: translateY(-1px); box-shadow: 0 8px 32px rgba(201,168,76,0.3); }
+  .btn-analyze:active { transform: translateY(0); }
+  .btn-analyze:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+  .btn-analyze .shimmer {
+    position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+    transform: translateX(-100%);
+    animation: shimmer 2s infinite;
+  }
+  @keyframes shimmer { to { transform: translateX(100%); } }
+
+  /* History */
+  .history-list { display: flex; flex-direction: column; gap: 8px; max-height: 180px; overflow-y: auto; }
+  .history-item {
+    padding: 8px 12px; background: var(--surface); border-radius: var(--radius-sm);
+    border: 1px solid var(--border); cursor: pointer; transition: border-color 0.2s;
+    display: flex; align-items: center; gap: 8px; font-size: 12px;
+  }
+  .history-item:hover { border-color: var(--border2); }
+  .history-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); flex-shrink: 0; }
+  .history-text { color: var(--text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .history-time { color: var(--text3); font-size: 10px; margin-left: auto; white-space: nowrap; }
+
+  /* === RIGHT PANEL (CHAT) === */
+  .right-panel {
+    grid-column: 2;
+    padding: 28px 0 28px 28px;
+    display: flex; flex-direction: column; gap: 0;
+    height: calc(100vh - 100px);
+  }
+
+  .chat-header {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 16px;
+  }
+  .ai-avatar {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--gold), var(--pink));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; flex-shrink: 0;
+  }
+  .ai-status { display: flex; flex-direction: column; }
+  .ai-name { font-size: 14px; font-weight: 500; }
+  .ai-online { font-size: 11px; color: var(--teal); display: flex; align-items: center; gap: 4px; }
+  .ai-online::before { content: ''; display: block; width: 6px; height: 6px; border-radius: 50%; background: var(--teal); }
+
+  .chat-messages {
+    flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;
+    padding-right: 4px; padding-bottom: 8px;
+    scrollbar-width: thin; scrollbar-color: var(--surface3) transparent;
+  }
+  .chat-messages::-webkit-scrollbar { width: 4px; }
+  .chat-messages::-webkit-scrollbar-track { background: transparent; }
+  .chat-messages::-webkit-scrollbar-thumb { background: var(--surface3); border-radius: 4px; }
+
+  .msg { display: flex; gap: 10px; animation: msgIn 0.35s ease; max-width: 90%; }
+  @keyframes msgIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+  .msg.user { align-self: flex-end; flex-direction: row-reverse; }
+  .msg-avatar {
+    width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px;
+  }
+  .msg.ai .msg-avatar { background: linear-gradient(135deg, var(--gold), var(--accent)); }
+  .msg.user .msg-avatar { background: var(--surface3); }
+  .msg-bubble {
+    padding: 11px 15px; border-radius: 16px;
+    font-size: 14px; line-height: 1.6;
+    max-width: calc(100% - 40px);
+  }
+  .msg.ai .msg-bubble {
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); border-top-left-radius: 4px;
+  }
+  .msg.user .msg-bubble {
+    background: var(--gold-glow); border: 1px solid rgba(201,168,76,0.3);
+    color: var(--text); border-top-right-radius: 4px;
+  }
+
+  /* Outfit cards inside chat */
+  .outfit-cards {
+    display: flex; flex-direction: column; gap: 12px; margin-top: 4px;
+  }
+  .outfit-card {
+    background: var(--surface3); border: 1px solid var(--border2);
+    border-radius: var(--radius); overflow: hidden;
+    transition: all 0.25s ease;
+    animation: cardIn 0.4s ease forwards; opacity: 0;
+  }
+  .outfit-card:nth-child(1) { animation-delay: 0.1s; }
+  .outfit-card:nth-child(2) { animation-delay: 0.25s; }
+  .outfit-card:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes cardIn { to { opacity: 1; } }
+  .outfit-card:hover { border-color: var(--gold); transform: translateY(-2px); }
+  .outfit-card-inner { padding: 14px 16px; }
+  .outfit-card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+  .outfit-card-title { font-family: var(--font-display); font-size: 15px; font-weight: 700; color: var(--text); }
+  .outfit-occasion-tag {
+    font-size: 10px; padding: 3px 9px; border-radius: 12px;
+    background: var(--gold-glow); color: var(--gold);
+    border: 1px solid rgba(201,168,76,0.3); letter-spacing: 0.05em; text-transform: uppercase;
+  }
+  .outfit-desc { font-size: 13px; color: var(--text2); line-height: 1.55; }
+  .outfit-colors { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .outfit-color-dot {
+    width: 18px; height: 18px; border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.1);
+    display: inline-block; position: relative;
+  }
+  .outfit-color-label {
+    font-size: 11px; color: var(--text3); display: flex; align-items: center; gap: 4px;
+  }
+  .outfit-tips { margin-top: 10px; font-size: 12px; color: var(--teal); font-style: italic; }
+  .outfit-divider { height: 1px; background: var(--border); margin: 10px 0; }
+
+  /* Analysis result box */
+  .analysis-box {
+    background: var(--surface); border: 1px solid var(--border2);
+    border-radius: var(--radius-sm); padding: 12px 14px; margin-bottom: 10px;
+    display: flex; gap: 20px; flex-wrap: wrap;
+  }
+  .analysis-item { display: flex; flex-direction: column; gap: 2px; }
+  .analysis-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text3); }
+  .analysis-value { font-size: 14px; font-weight: 500; color: var(--gold); }
+
+  /* Loading dots */
+  .typing { display: flex; align-items: center; gap: 4px; padding: 14px 16px; }
+  .typing span {
+    width: 7px; height: 7px; border-radius: 50%; background: var(--text3);
+    animation: bounce 1.2s ease-in-out infinite;
+  }
+  .typing span:nth-child(2) { animation-delay: 0.2s; }
+  .typing span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes bounce { 0%,60%,100%{transform:translateY(0);} 30%{transform:translateY(-6px);background:var(--gold);} }
+
+  /* Input bar */
+  .chat-input-area {
+    margin-top: 14px; display: flex; gap: 10px; align-items: center;
+  }
+  .chat-input {
+    flex: 1; background: var(--surface); border: 1px solid var(--border2);
+    border-radius: 24px; padding: 11px 18px;
+    color: var(--text); font-family: var(--font-body); font-size: 14px;
+    outline: none; transition: border-color 0.2s;
+  }
+  .chat-input:focus { border-color: var(--gold); }
+  .chat-input::placeholder { color: var(--text3); }
+  .btn-send {
+    width: 42px; height: 42px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--gold), var(--accent));
+    border: none; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    font-size: 16px; transition: all 0.2s; flex-shrink: 0;
+  }
+  .btn-send:hover { transform: scale(1.08); box-shadow: 0 4px 16px rgba(201,168,76,0.35); }
+
+  /* === SKIN TONE DETECTOR VISUAL === */
+  .skin-tones-visual { display: flex; gap: 8px; }
+  .st-swatch {
+    flex: 1; height: 32px; border-radius: 6px; cursor: pointer; border: 2px solid transparent;
+    transition: all 0.2s; position: relative;
+  }
+  .st-swatch.active::after {
+    content: '✓'; position: absolute; bottom: -18px; left: 50%; transform: translateX(-50%);
+    font-size: 10px; color: var(--gold);
+  }
+  .st-swatch:hover { transform: scaleY(1.1); }
+
+  /* Divider */
+  .section-divider { height: 1px; background: var(--border); }
+
+  /* Scrollbar  */
+  .left-panel { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--surface3) transparent; }
+
+  /* Responsive */
+  @media (max-width: 768px) {
+    .app-wrapper {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto auto auto;
+    }
+    .left-panel { border-right: none; border-bottom: 1px solid var(--border); padding: 20px 0; grid-column: 1; }
+    .right-panel { grid-column: 1; padding: 20px 0; height: auto; min-height: 60vh; }
+    header { grid-column: 1; }
+  }
+
+  /* Quick prompt chips */
+  .quick-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+  .qchip {
+    padding: 5px 12px; border-radius: 16px; font-size: 12px;
+    border: 1px solid var(--border2); background: var(--surface); color: var(--text2);
+    cursor: pointer; transition: all 0.2s; font-family: var(--font-body);
+  }
+  .qchip:hover { border-color: var(--gold); color: var(--gold); background: var(--gold-glow); }
+
+  .empty-state {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 12px; color: var(--text3); text-align: center;
+  }
+  .empty-icon { font-size: 48px; opacity: 0.4; }
+  .empty-title { font-family: var(--font-display); font-size: 18px; color: var(--text2); font-style: italic; }
+  .empty-sub { font-size: 13px; max-width: 260px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="ambient"></div>
+<div class="app-wrapper">
+
+  <!-- HEADER -->
+  <header>
+    <div class="brand">
+      <div class="brand-icon">✦</div>
+      <div>
+        <div class="brand-name">Style<span>Sense</span> AI</div>
+        <div class="brand-tagline">Personal Fashion Intelligence</div>
+      </div>
+    </div>
+    <div class="header-badge">AI Powered</div>
+  </header>
+
+  <!-- LEFT PANEL -->
+  <div class="left-panel">
+    <div class="panel-title">Your Profile</div>
+
+    <!-- Upload -->
+    <div>
+      <label style="margin-bottom:8px;display:block;">Full-body Photo</label>
+      <div class="upload-zone" id="uploadZone">
+        <input type="file" id="photoInput" accept="image/*"/>
+        <div class="upload-icon">📷</div>
+        <h3>Drop your photo here</h3>
+        <p>Full-body works best · JPG, PNG, WEBP</p>
+      </div>
+      <img class="upload-preview" id="previewImg" src="" alt="Preview"/>
+    </div>
+
+    <div class="section-divider"></div>
+
+    <!-- Occasion -->
+    <div class="form-group">
+      <label>Occasion</label>
+      <div class="select-wrap">
+        <select id="occasionSelect">
+          <option value="">Choose an occasion…</option>
+          <option value="casual">Casual Day Out</option>
+          <option value="party">Party / Night Out</option>
+          <option value="office">Office / Work</option>
+          <option value="wedding">Wedding / Festive</option>
+          <option value="date">Date Night</option>
+          <option value="brunch">Brunch / Weekend</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Skin tone -->
+    <div class="form-group">
+      <label>Skin Tone</label>
+      <div class="skin-tones-visual" id="skinToneGroup">
+        <div class="st-swatch active" data-tone="fair" style="background:#f5d5b8;" title="Fair"></div>
+        <div class="st-swatch" data-tone="light" style="background:#e8b98a;" title="Light"></div>
+        <div class="st-swatch" data-tone="medium" style="background:#c8814e;" title="Medium"></div>
+        <div class="st-swatch" data-tone="wheatish" style="background:#a0623a;" title="Wheatish"></div>
+        <div class="st-swatch" data-tone="dark" style="background:#6b3d26;" title="Dark"></div>
+        <div class="st-swatch" data-tone="deep" style="background:#3d1f10;" title="Deep"></div>
+      </div>
+      <div style="font-size:11px;color:var(--text3);margin-top:18px;" id="skinToneLabel">Selected: Fair</div>
+    </div>
+
+    <!-- Body type -->
+    <div class="form-group">
+      <label>Body Type</label>
+      <div class="chip-group" id="bodyTypeGroup">
+        <div class="chip active" data-body="slim">Slim</div>
+        <div class="chip" data-body="athletic">Athletic</div>
+        <div class="chip" data-body="average">Average</div>
+        <div class="chip" data-body="curvy">Curvy</div>
+        <div class="chip" data-body="plus">Plus Size</div>
+      </div>
+    </div>
+
+    <!-- Height -->
+    <div class="form-group">
+      <label>Height</label>
+      <div class="chip-group" id="heightGroup">
+        <div class="chip active" data-h="short">Petite / Short</div>
+        <div class="chip" data-h="average">Average</div>
+        <div class="chip" data-h="tall">Tall</div>
+      </div>
+    </div>
+
+    <div class="section-divider"></div>
+
+    <!-- CTA -->
+    <button class="btn-analyze" id="btnAnalyze" onclick="runAnalysis()">
+      <span class="shimmer"></span>
+      ✦ Analyze &amp; Get Outfit Advice
+    </button>
+
+    <div class="section-divider"></div>
+
+    <!-- History -->
+    <div>
+      <div class="panel-title">Recent Sessions</div>
+      <div class="history-list" id="historyList">
+        <div style="font-size:12px;color:var(--text3);padding:8px 0;">No sessions yet</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL (CHAT) -->
+  <div class="right-panel">
+    <div class="chat-header">
+      <div class="ai-avatar">✦</div>
+      <div class="ai-status">
+        <div class="ai-name">Senna — Style AI</div>
+        <div class="ai-online">Online &amp; ready to style you</div>
+      </div>
+    </div>
+
+    <div class="chat-messages" id="chatMessages">
+      <!-- Welcome message injected by JS -->
+    </div>
+
+    <!-- Quick prompts -->
+    <div class="quick-chips" id="quickChips">
+      <div class="qchip" onclick="sendQuick('What colors suit my skin tone?')">Colors for my skin?</div>
+      <div class="qchip" onclick="sendQuick('Give me office outfit ideas')">Office looks</div>
+      <div class="qchip" onclick="sendQuick('What accessories should I wear?')">Accessories advice</div>
+      <div class="qchip" onclick="sendQuick('Suggest a wedding guest outfit')">Wedding guest</div>
+    </div>
+
+    <div class="chat-input-area">
+      <input class="chat-input" id="chatInput" placeholder="Ask Senna anything about style…" onkeydown="handleKey(event)"/>
+      <button class="btn-send" onclick="sendChat()">➤</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ============ STATE ============
+let selectedSkinTone = 'fair';
+let selectedBodyType = 'slim';
+let selectedHeight = 'short';
+let uploadedImageData = null;
+let conversationHistory = [];
+let sessionHistory = JSON.parse(localStorage.getItem('stylesense_history') || '[]');
+
+// ============ OUTFIT RULES ENGINE ============
+const OUTFIT_DB = {
+  fair: {
+    slim: {
+      party:  [
+        { title: "Midnight Allure", desc: "Fitted black satin slip dress with thin gold straps, barely-there heels, and a sleek low bun. Minimalist gold jewellery. Very 'quiet luxury'.", colors: ["#1a1a2e","#c9a84c","#f0ede8"], colorNames: ["Midnight Black","Gold","Ivory"], tip: "Fair + slim = black is your bestie — it creates gorgeous contrast 🖤" },
+        { title: "Dusty Rose Dream", desc: "Pastel dusty-rose off-shoulder mini dress with ruched waist, strappy block heels and a micro clutch. Dewy glass-skin makeup.", colors: ["#d4a0a7","#f5d5b8","#ffffff"], colorNames: ["Dusty Rose","Peach","White"], tip: "Pastels on fair skin give a soft, editorial glow ✨" },
+        { title: "Champagne Goddess", desc: "Champagne sequin co-ord set (crop top + wide-leg trousers). Nude heels to elongate legs. Sleek high pony.", colors: ["#d4af78","#f5e6c8","#b8a070"], colorNames: ["Champagne","Cream Gold","Bronze"], tip: "Warm metallics radiate against fair skin under party lights 🌟" }
+      ],
+      casual: [
+        { title: "French Girl Off-Duty", desc: "Relaxed cream linen wide-leg trousers + a fitted navy Breton stripe tee. White sneakers and a wicker tote.", colors: ["#f5f0e8","#1a2744","#ffffff"], colorNames: ["Cream","Navy","White"], tip: "Navy pops beautifully against fair skin and feels effortlessly chic 💙" },
+        { title: "Soft Sage Sunday", desc: "Sage green co-ord linen set (loose shorts + boxy button-up shirt). Flat leather sandals and a crossbody.", colors: ["#8faf90","#c5d5c5","#d9c9b0"], colorNames: ["Sage","Soft Green","Warm Beige"], tip: "Earthy greens give fair skin a warm, sun-kissed appearance 🌿" },
+        { title: "Blush Minimalist", desc: "Blush pink ribbed midi skirt with a white fitted long-sleeve crop. Vanilla bean mules. Minimal layered necklaces.", colors: ["#f2c4c4","#ffffff","#d9c9b0"], colorNames: ["Blush","White","Vanilla"], tip: "Tonal blush-and-white is a timeless fair-skin combination 🌸" }
+      ],
+      office: [
+        { title: "Power Pastel", desc: "Lavender tailored blazer + matching trousers (co-ord suit), worn over a white silk cami. Block heels, minimal jewellery.", colors: ["#c0b0d8","#f5f0e8","#8070a0"], colorNames: ["Lavender","Ivory","Purple"], tip: "Pastel power suits are a fresh alternative to grey for fair skin 💜" },
+        { title: "Crisp Editorial", desc: "Fitted white Oxford shirt tucked into high-waist camel wide-leg trousers. Tan loafers, leather belt, and a structured tote.", colors: ["#ffffff","#c8a870","#7a5c38"], colorNames: ["White","Camel","Tan"], tip: "Camel is incredibly flattering on fair skin — warm and polished 🤎" },
+        { title: "Midnight Pencil", desc: "Classic navy pencil skirt + tucked-in cream silk blouse. Black pointed-toe heels, pearl earrings.", colors: ["#1a2744","#f5f0e8","#000000"], colorNames: ["Navy","Cream","Black"], tip: "Navy + cream is a sophisticated pairing for fair skin in corporate settings" }
+      ],
+      wedding: [
+        { title: "Romantic Dusty Sage", desc: "Floor-length dusty sage chiffon gown with flutter sleeves and a V-neckline. Gold strappy sandals and floral accessories.", colors: ["#8faf90","#c9a84c","#f5f0e8"], colorNames: ["Dusty Sage","Gold","Ivory"], tip: "Sage is a stunning wedding-guest choice — ethereal on fair skin 🌿" },
+        { title: "Floral Garden Party", desc: "Midi floral dress in blush & ivory tones with a cinched waist and tiered skirt. Block heels, straw hat.", colors: ["#f2c4c4","#f5f0e8","#d4a0a7"], colorNames: ["Blush","Ivory","Rose"], tip: "Florals on fair skin = living, breathing goddess energy 🌸" },
+        { title: "Champagne Ethereal", desc: "Floor-length champagne satin slip dress with a cowl neck. Pearl accessories, strappy heels, minimalist updo.", colors: ["#d4af78","#f5e6c8","#ffffff"], colorNames: ["Champagne","Cream","White"], tip: "Champagne glows against fair skin like you're lit from within ✨" }
+      ],
+      date: [
+        { title: "Velvet Evening", desc: "Deep burgundy velvet midi dress with a wrap silhouette. Nude pointed heels, gold hoop earrings.", colors: ["#722240","#f5d5b8","#c9a84c"], colorNames: ["Burgundy","Nude","Gold"], tip: "Deep jewel tones like burgundy create a striking contrast on fair skin 💋" },
+        { title: "Cinematic White", desc: "Crisp white linen midi dress with a tie waist. Tan leather sandals, gold bracelet, casual hair down.", colors: ["#ffffff","#c8a870","#f5d5b8"], colorNames: ["White","Tan","Peach"], tip: "White on fair skin is bold and photogenic in the best way 🤍" },
+        { title: "Blush Satin Moment", desc: "Blush satin bias-cut midi skirt + fitted black bodysuit. Strappy black heels, glossy lip.", colors: ["#d4a0a7","#1a1a2e","#000000"], colorNames: ["Blush","Black","Contrast"], tip: "Blush + black is the ultimate date-night colour pairing 🖤🌸" }
+      ],
+      brunch: [
+        { title: "Linen & Lavender", desc: "Lavender linen shorts set with a relaxed blazer on top. White sneakers, gold studs, a cute basket bag.", colors: ["#c0b0d8","#ffffff","#d9c9b0"], colorNames: ["Lavender","White","Warm Beige"], tip: "Soft purples complement fair skin's cool undertones beautifully 💜" }
+      ]
+    },
+    curvy: {
+      party: [
+        { title: "Bold & Beautiful", desc: "Deep emerald wrap dress with ruching at the waist, V-neckline, and flutter sleeves. Gold heels, statement earrings.", colors: ["#1a6044","#c9a84c","#f5f0e8"], colorNames: ["Emerald","Gold","Ivory"], tip: "Wrap dresses are universally flattering — emerald on fair skin is STUNNING 💚" }
+      ]
+    }
+  },
+  medium: {
+    slim: {
+      casual: [
+        { title: "Denim Royalty", desc: "Classic straight-leg medium-wash denim with a fitted white graphic tee (tucked in). Crisp white Air Force 1s, sunglasses, and a mini crossbody.", colors: ["#4a6d9e","#ffffff","#f5f0e8"], colorNames: ["Medium Denim","White","Cream"], tip: "Medium denim + white is the perfect canvas for warm undertones — it glows 💙" },
+        { title: "Earthy Tones Vibe", desc: "Rust orange cami top layered under an open cream linen shirt, with khaki wide-leg trousers. Brown sandals and stacked bracelets.", colors: ["#c1440e","#f5f0e8","#8b7355"], colorNames: ["Rust","Cream","Khaki"], tip: "Warm earthy tones amplify the natural warmth in medium skin ✨" },
+        { title: "Olive Story", desc: "Olive cargo pants + a fitted dark olive or black tank top. Platform sneakers and a beaded necklace.", colors: ["#6b7c3a","#1a1a2e","#c8a870"], colorNames: ["Olive","Dark","Camel"], tip: "Olive tones on medium skin look organic and effortlessly cool 🌿" }
+      ],
+      party: [
+        { title: "Terracotta Fire", desc: "Terracotta satin corset top + high-waist black wide-leg trousers. Gold chain belt, strappy heels, bold lip.", colors: ["#c97b50","#1a1a2e","#c9a84c"], colorNames: ["Terracotta","Black","Gold"], tip: "Terracotta is made for warm medium skin — they literally look made for each other 🔥" },
+        { title: "Jewel Tone Queen", desc: "Electric cobalt blue bodycon midi dress with a square neckline. Gold chunky earrings, strappy nude heels.", colors: ["#1a4a8f","#c9a84c","#e8b98a"], colorNames: ["Cobalt Blue","Gold","Nude"], tip: "Jewel tones like cobalt pop magnificently against medium skin 💙" },
+        { title: "Wine & Dine", desc: "Rich wine-red sequin mini dress with a halter neck. Nude pointed-toe mules, sleek pulled-back hair.", colors: ["#722240","#e8b98a","#c9a84c"], colorNames: ["Wine","Nude","Gold"], tip: "Deep reds against medium skin are absolutely magnetic 🍷" }
+      ],
+      office: [
+        { title: "Warm Camel Power", desc: "Tailored camel blazer + matching wide-leg trousers (full co-ord), white shirt underneath. White trainers or tan loafers for modern chic.", colors: ["#c8a870","#ffffff","#7a5c38"], colorNames: ["Camel","White","Tan"], tip: "Camel suits are a warm-skin-tone's dream — rich and flattering 🤎" },
+        { title: "Forest Green Pro", desc: "Deep forest green tailored trousers + a white silk blouse with subtle ruffle. Black pointed heels, gold belt.", colors: ["#2d5a27","#ffffff","#1a1a2e"], colorNames: ["Forest Green","White","Black"], tip: "Deep greens give medium skin a sophisticated, fresh edge 💚" }
+      ],
+      wedding: [
+        { title: "Burnt Orange Glam", desc: "Floor-length burnt orange chiffon dress with a halter neck and open back. Gold accessories throughout, matching clutch.", colors: ["#c1440e","#c9a84c","#7a5c38"], colorNames: ["Burnt Orange","Gold","Bronze"], tip: "Warm festive tones like burnt orange radiate on medium warm-undertone skin 🧡" },
+        { title: "Royal Blue Majesty", desc: "Royal blue anarkali kurta set with intricate gold embroidery, paired with matching churidar and dupatta draped over one shoulder.", colors: ["#2244a8","#c9a84c","#1a1a2e"], colorNames: ["Royal Blue","Gold","Dark"], tip: "Royal blue and gold — the ultimate Indian festive combination for warm skin 💙" }
+      ],
+      date: [
+        { title: "Velvet Mocha", desc: "Rich mocha brown velvet off-shoulder mini dress. Nude heels, gold hoop earrings, brown smoky eye.", colors: ["#7a5c38","#e8b98a","#c9a84c"], colorNames: ["Mocha","Nude","Gold"], tip: "Brown and mocha tones create a seamless, luxurious look on medium skin 🤎" }
+      ]
+    },
+    curvy: {
+      casual: [
+        { title: "High-Waist Power", desc: "High-waist flare jeans in dark wash + a fitted ribbed mustard crop top. White block-heeled sneakers. Layered gold necklaces.", colors: ["#1a2744","#c9a84c","#e8c050"], colorNames: ["Dark Denim","Mustard","Gold"], tip: "High-waist with fitted top is the most flattering casual formula for curves 🔥" }
+      ],
+      party: [
+        { title: "Emerald Goddess", desc: "Deep emerald bodycon wrap dress with a V-neckline, ruched sides, and midi length. Gold strappy heels, statement earrings.", colors: ["#1a6044","#c9a84c","#e8b98a"], colorNames: ["Emerald","Gold","Nude"], tip: "Wrap dresses + jewel tones on medium curvy = absolute slay 💚" }
+      ],
+      wedding: [
+        { title: "Gold & Grandeur", desc: "Rich gold lehenga with heavy zari embroidery and a matching blouse with a deep V-back. Contrast royal blue dupatta. Full bridal jewellery.", colors: ["#c9a84c","#2244a8","#7a5c38"], colorNames: ["Gold","Royal Blue","Bronze"], tip: "Gold on medium skin for Indian weddings is iconic — you WILL be the most photographed guest 📸" }
+      ]
+    },
+    average: {
+      casual: [
+        { title: "Denim + Tee Classic", desc: "Medium-wash straight-leg denim jeans with a tucked-in white fitted t-shirt. White sneakers, layered necklaces, and a mini bag.", colors: ["#4a6d9e","#ffffff","#e8b98a"], colorNames: ["Denim","White","Warm Nude"], tip: "The ultimate medium-skin casual — warm undertones glow against white and denim 👌" },
+        { title: "Mustard Moment", desc: "Mustard yellow midi skirt + white fitted tee tucked in. Tan sandals, woven bag. Effortlessly warm and glowy.", colors: ["#c9a84c","#ffffff","#c8a870"], colorNames: ["Mustard","White","Tan"], tip: "Mustard yellow is made for warm medium skin — it just *works* ☀️" }
+      ],
+      party: [
+        { title: "Copper Sunset", desc: "Copper-toned satin wrap midi dress. Nude heels, gold accessories, bold bronze eye makeup. Very editorial.", colors: ["#b87333","#e8b98a","#c9a84c"], colorNames: ["Copper","Nude","Gold"], tip: "Metallic copper mirrors the warm tones in your skin — you'll literally glow ✨" }
+      ]
+    }
+  },
+  dark: {
+    slim: {
+      party: [
+        { title: "Electric Blue Icon", desc: "Electric cobalt blue cut-out bodycon dress with a cold-shoulder detail. Gold chunky jewellery, strappy gold heels, slicked-back hair.", colors: ["#1a4a8f","#c9a84c","#ffffff"], colorNames: ["Electric Blue","Gold","White"], tip: "Bright, saturated colors on dark skin are absolutely electric — trust the process 💙" },
+        { title: "Neon Green Serve", desc: "Lime/neon green satin mini dress with a fitted bodice and flared hem. Nude strappy heels, geometric gold earrings.", colors: ["#7ec832","#e8b98a","#c9a84c"], colorNames: ["Neon Green","Nude","Gold"], tip: "Neon and dark skin? ICONIC combination. Unmatched vibrancy 💚" },
+        { title: "White Hot", desc: "Crisp all-white outfit: strapless fitted midi dress or bandeau + wide-leg trousers. Silver jewellery, white heels. Ultra-chic.", colors: ["#ffffff","#c0c0c0","#f0ede8"], colorNames: ["Pure White","Silver","Off-White"], tip: "White against dark skin creates the most stunning high-contrast look 🤍" }
+      ],
+      casual: [
+        { title: "Orange Zest Energy", desc: "Bright orange oversized hoodie + dark olive cargo trousers. White chunky sneakers, beaded jewellery, relaxed vibe.", colors: ["#e8601a","#6b7c3a","#ffffff"], colorNames: ["Bright Orange","Olive","White"], tip: "Bright warm tones against dark skin are absolutely fire — no filter needed 🔥" },
+        { title: "Caramel & Cream", desc: "Caramel brown co-ord (ribbed set: shorts + matching crop top). White oversized jacket thrown over. Gold sandals.", colors: ["#c8a870","#ffffff","#7a5c38"], colorNames: ["Caramel","White","Tan"], tip: "Tonal warm browns on dark skin look rich, luxurious and deeply gorgeous 🤎" },
+        { title: "Lavender Haze", desc: "Bright lavender linen wide-leg trousers + a fitted white top. White sneakers, gold studs. Fresh and striking.", colors: ["#9078c8","#ffffff","#c9a84c"], colorNames: ["Bright Lavender","White","Gold"], tip: "Bold purples and lavenders on dark skin are absolute showstoppers 💜" }
+      ],
+      office: [
+        { title: "Cobalt Power Suit", desc: "Cobalt blue tailored blazer + matching trousers. White silk cami underneath. Nude pointed heels, minimal gold jewellery.", colors: ["#1a4a8f","#ffffff","#e8b98a"], colorNames: ["Cobalt","White","Nude"], tip: "Bold colors in professional settings let dark skin command the room 💙" },
+        { title: "Crisp White Authority", desc: "All-white tailored wide-leg trouser suit, white silk blouse. Nude accessories, gold watch. Maximum power.", colors: ["#ffffff","#e8b98a","#c9a84c"], colorNames: ["White","Nude","Gold"], tip: "All-white is a POWER MOVE on dark skin — sophisticated and unforgettable 🤍" }
+      ],
+      wedding: [
+        { title: "Royal Blue Grandeur", desc: "Rich royal blue lehenga with heavy gold zari work, V-neck blouse, and a contrast gold dupatta. Statement gold jewellery set.", colors: ["#2244a8","#c9a84c","#1a1a2e"], colorNames: ["Royal Blue","Gold","Dark"], tip: "Royal blue and gold is absolutely REGAL on dark skin. You'll own every photo 👑" },
+        { title: "Fuchsia Royalty", desc: "Vibrant fuchsia pink floor-length gown or anarkali with gold embroidery. Gold accessories, dramatic kohl eyes.", colors: ["#c8186a","#c9a84c","#f5f0e8"], colorNames: ["Fuchsia","Gold","Ivory"], tip: "Fuchsia is one of the most stunning colors on dark skin — bold, festive, unforgettable 💗" },
+        { title: "Marigold Magnificence", desc: "Marigold yellow lehenga choli with intricate deep red and gold embroidery work. Red bangles, choker set, smoky eyes.", colors: ["#e8c050","#c1440e","#c9a84c"], colorNames: ["Marigold","Deep Red","Gold"], tip: "Bright yellows and marigold on dark skin = pure festival royalty ✨" }
+      ],
+      date: [
+        { title: "Fuchsia Fantasy", desc: "Fuchsia satin wrap midi dress with a deep V-neck. Nude strappy sandals, gold earrings, glossy lip.", colors: ["#c8186a","#e8b98a","#c9a84c"], colorNames: ["Fuchsia","Nude","Gold"], tip: "Saturated warm pinks on dark skin are impossibly gorgeous 💗" }
+      ]
+    },
+    curvy: {
+      wedding: [
+        { title: "Bright Gold & Blue Royalty", desc: "Rich navy and gold embroidered lehenga with a fitted embellished blouse and a flowing dupatta. Statement earrings and maang tikka.", colors: ["#1a2744","#c9a84c","#2244a8"], colorNames: ["Navy","Gold","Royal Blue"], tip: "Bright colors, gold embellishment — dark curvy skin at a wedding = absolute queen energy 👑" },
+        { title: "Fuchsia Goddess", desc: "Deep fuchsia A-line gown with gold embroidery and a structured bodice. Flared hem, gold strappy heels, statement jewellery.", colors: ["#c8186a","#c9a84c","#f5f0e8"], colorNames: ["Deep Fuchsia","Gold","Ivory"], tip: "Bright, rich colors on curvy dark-skinned silhouettes are powerful and breathtaking 💗" }
+      ],
+      party: [
+        { title: "Gold Rush", desc: "Gold sequin bodycon midi dress with ruched sides and a cowl neckline. Nude strappy heels, bold lip, minimal jewellery.", colors: ["#c9a84c","#e8c050","#e8b98a"], colorNames: ["Gold","Light Gold","Nude"], tip: "Gold sequin on dark curvy = the most radiant person in any room. Period. ✨" }
+      ],
+      casual: [
+        { title: "Vibrant Color Block", desc: "Color-block wide-leg trousers in red + yellow with a fitted white tee. White sneakers, bucket hat, layered necklaces.", colors: ["#c1440e","#e8c050","#ffffff"], colorNames: ["Red","Yellow","White"], tip: "Bold color-blocking on dark skin is *the* move — bright, fun, and uniquely stunning 🎨" }
+      ]
+    }
+  },
+  wheatish: {
+    slim: {
+      casual: [
+        { title: "Warm Neutrals Edit", desc: "Oat/cream linen wide-leg trousers + fitted brown ribbed tank. Tan leather sandals, gold stacked bracelets. Très chic.", colors: ["#f5f0e8","#7a5c38","#c8a870"], colorNames: ["Oat","Brown","Tan"], tip: "Warm neutrals seamlessly blend with and enhance wheatish skin's golden undertones 🤎" },
+        { title: "Burnt Sienna Casual", desc: "Burnt sienna co-ord set (relaxed trousers + matching boxy shirt). White sneakers. Effortlessly warm and stylish.", colors: ["#c97b50","#f5f0e8","#7a5c38"], colorNames: ["Burnt Sienna","Ivory","Brown"], tip: "Warm terracotta family of colors is made for wheatish skin 🧡" }
+      ],
+      party: [
+        { title: "Deep Plum Luxe", desc: "Deep plum off-shoulder bodycon mini dress. Gold chain accessories, nude heels, bold plum lip.", colors: ["#5c1a5c","#c9a84c","#e8b98a"], colorNames: ["Deep Plum","Gold","Nude"], tip: "Deep purple tones create a gorgeous, rich contrast against wheatish golden skin 💜" }
+      ],
+      wedding: [
+        { title: "Terracotta Anarkali", desc: "Terracotta anarkali kurta with gold block-print detailing, paired with churidar and a sheer golden dupatta. Block heels, jhumkas.", colors: ["#c97b50","#c9a84c","#f5f0e8"], colorNames: ["Terracotta","Gold","Ivory"], tip: "Earthy festive tones are absolute magic on wheatish skin — warm, rich, and traditionally stunning ✨" }
+      ]
+    }
+  }
+};
+
+function getOutfits(skin, body, height, occasion) {
+  const toneMap = { fair: 'fair', light: 'fair', medium: 'medium', wheatish: 'wheatish', dark: 'dark', deep: 'dark' };
+  const tone = toneMap[skin] || 'medium';
+  const db = OUTFIT_DB[tone];
+  if (!db) return getDefaultOutfits(occasion);
+  const bodyData = db[body] || db['slim'] || db[Object.keys(db)[0]];
+  if (!bodyData) return getDefaultOutfits(occasion);
+  let outfits = bodyData[occasion] || bodyData['casual'] || [];
+  if (!outfits.length) {
+    // fallback: check any body type for this skin
+    for (const b of Object.keys(db)) {
+      if (db[b][occasion]) { outfits = db[b][occasion]; break; }
+    }
+  }
+  if (!outfits.length) outfits = getDefaultOutfits(occasion);
+  return outfits.slice(0, 3);
+}
+
+function getDefaultOutfits(occasion) {
+  return [
+    { title: "Classic Monochrome", desc: "An all-black tailored ensemble: blazer, trousers, and minimalist top. Gold accessories for contrast.", colors: ["#1a1a2e","#c9a84c","#f5f0e8"], colorNames: ["Black","Gold","Ivory"], tip: "Classic monochrome is timeless for any occasion 🖤" },
+    { title: "Earthy Minimalist", desc: "Camel and cream combination: tailored camel trousers, a cream silk blouse, tan loafers.", colors: ["#c8a870","#f5f0e8","#7a5c38"], colorNames: ["Camel","Cream","Tan"], tip: "Earthy neutrals are universally flattering and elegant 🤎" },
+    { title: "Bold Color Statement", desc: "A vibrant cobalt blue or emerald green outfit to make a confident statement.", colors: ["#1a4a8f","#1a6044","#c9a84c"], colorNames: ["Cobalt","Emerald","Gold"], tip: "Bold colors always work — confidence is the best accessory ✨" }
+  ];
+}
+
+// ============ INIT ============
+window.onload = function() {
+  loadHistory();
+  addMessage('ai', null, null, true); // welcome
+};
+
+function addMessage(role, text, outfitsData, isWelcome) {
+  const container = document.getElementById('chatMessages');
+  const emptyState = container.querySelector('.empty-state');
+  if (emptyState) emptyState.remove();
+
+  const msgEl = document.createElement('div');
+  msgEl.className = `msg ${role}`;
+
+  const avatarEl = document.createElement('div');
+  avatarEl.className = 'msg-avatar';
+  avatarEl.textContent = role === 'ai' ? '✦' : '👤';
+
+  const bubbleEl = document.createElement('div');
+  bubbleEl.className = 'msg-bubble';
+
+  if (isWelcome) {
+    bubbleEl.innerHTML = `
+      <div style="font-family:var(--font-display);font-size:16px;margin-bottom:6px;font-style:italic;">Hello, gorgeous! ✦</div>
+      <div style="font-size:13px;color:var(--text2);line-height:1.7;">
+        I'm <strong style="color:var(--gold);">Senna</strong>, your personal AI style advisor. I'll analyze your details and curate personalized outfit recommendations just for you.<br><br>
+        <span style="color:var(--text3);">→ Upload a photo and select your occasion<br>→ Or just ask me anything about fashion below!</span>
+      </div>`;
+  } else if (outfitsData) {
+    const analysis = outfitsData.analysis;
+    const outfits = outfitsData.outfits;
+    bubbleEl.style.background = 'none';
+    bubbleEl.style.border = 'none';
+    bubbleEl.style.padding = '0';
+    bubbleEl.innerHTML = `
+      <div class="analysis-box">
+        <div class="analysis-item"><div class="analysis-label">Skin Tone</div><div class="analysis-value">${cap(analysis.skinTone)}</div></div>
+        <div class="analysis-item"><div class="analysis-label">Body Type</div><div class="analysis-value">${cap(analysis.bodyType)}</div></div>
+        <div class="analysis-item"><div class="analysis-label">Height</div><div class="analysis-value">${cap(analysis.height)}</div></div>
+        <div class="analysis-item"><div class="analysis-label">Occasion</div><div class="analysis-value">${cap(analysis.occasion)}</div></div>
+      </div>
+      <div style="font-size:13px;color:var(--text2);margin-bottom:12px;line-height:1.6;">Here are your 3 curated outfits ✦</div>
+      <div class="outfit-cards">${outfits.map(o => renderOutfitCard(o, analysis.occasion)).join('')}</div>
+    `;
+  } else {
+    bubbleEl.textContent = text;
+  }
+
+  msgEl.appendChild(avatarEl);
+  msgEl.appendChild(bubbleEl);
+  container.appendChild(msgEl);
+  container.scrollTop = container.scrollHeight;
+}
+
+function renderOutfitCard(outfit, occasion) {
+  const colorDots = outfit.colors.map((c, i) => `
+    <div class="outfit-color-label">
+      <div class="outfit-color-dot" style="background:${c};"></div>
+      <span>${outfit.colorNames[i]}</span>
+    </div>`).join('');
+  return `
+    <div class="outfit-card">
+      <div class="outfit-card-inner">
+        <div class="outfit-card-header">
+          <div class="outfit-card-title">${outfit.title}</div>
+          <div class="outfit-occasion-tag">${cap(occasion)}</div>
+        </div>
+        <div class="outfit-desc">${outfit.desc}</div>
+        <div class="outfit-divider"></div>
+        <div style="font-size:11px;color:var(--text3);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.07em;">Color Palette</div>
+        <div class="outfit-colors">${colorDots}</div>
+        <div class="outfit-tips">${outfit.tip}</div>
+      </div>
+    </div>`;
+}
+
+function addTyping() {
+  const container = document.getElementById('chatMessages');
+  const el = document.createElement('div');
+  el.className = 'msg ai'; el.id = 'typingIndicator';
+  const av = document.createElement('div'); av.className = 'msg-avatar'; av.textContent = '✦';
+  const bub = document.createElement('div'); bub.className = 'msg-bubble';
+  bub.innerHTML = '<div class="typing"><span></span><span></span><span></span></div>';
+  el.appendChild(av); el.appendChild(bub);
+  container.appendChild(el);
+  container.scrollTop = container.scrollHeight;
+}
+
+function removeTyping() {
+  const el = document.getElementById('typingIndicator');
+  if (el) el.remove();
+}
+
+// ============ ANALYSIS ============
+async function runAnalysis() {
+  const occasion = document.getElementById('occasionSelect').value;
+  if (!occasion) {
+    addMessage('ai', "Please select an occasion first! 👗");
+    return;
+  }
+  const btn = document.getElementById('btnAnalyze');
+  btn.disabled = true; btn.textContent = 'Analyzing…';
+
+  addMessage('user', `Analyze my style for a ${occasion} occasion`);
+  addTyping();
+
+  await sleep(1800);
+  removeTyping();
+
+  const analysis = { skinTone: selectedSkinTone, bodyType: selectedBodyType, height: selectedHeight, occasion };
+  const outfits = getOutfits(selectedSkinTone, selectedBodyType, selectedHeight, occasion);
+  const result = { analysis, outfits };
+
+  addMessage('ai', null, result);
+
+  // Save to history
+  const entry = {
+    id: Date.now(),
+    occasion, skinTone: selectedSkinTone, bodyType: selectedBodyType,
+    time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    outfits
+  };
+  sessionHistory.unshift(entry);
+  if (sessionHistory.length > 10) sessionHistory.pop();
+  localStorage.setItem('stylesense_history', JSON.stringify(sessionHistory));
+  loadHistory();
+
+  // AI follow-up
+  addTyping();
+  await sleep(1200);
+  removeTyping();
+  addMessage('ai', `These looks were curated specifically for your ${cap(selectedSkinTone)} skin tone and ${selectedBodyType} body type. Want me to suggest accessories, hairstyles, or makeup to complete any of these looks? 💬`);
+
+  btn.disabled = false; btn.textContent = '✦ Analyze & Get Outfit Advice';
+}
+
+// ============ CHAT ============
+async function sendChat() {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  addMessage('user', text);
+  addTyping();
+
+  try {
+    const sys = `You are Senna, a world-class AI fashion stylist specializing in South Asian and global fashion. 
+You give personalized, trendy, Gen-Z-friendly outfit advice. You know about:
+- Indian fashion (lehengas, sarees, kurtis, anarkalis, etc.) and western wear
+- Color theory for different skin tones (fair, medium, wheatish, dark)
+- Body-type dressing (slim, average, curvy, athletic, plus)
+- Occasion-appropriate styling (casual, party, office, wedding, date, brunch)
+- Current fashion trends
+Keep responses concise (2-4 sentences), warm, helpful, and include specific garment names, colors, and styling tips.
+The user's profile: Skin tone: ${selectedSkinTone}, Body type: ${selectedBodyType}, Height: ${selectedHeight}.
+End with a helpful follow-up question or tip. Use occasional emojis for warmth.`;
+
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        system: sys,
+        messages: [
+          ...conversationHistory.slice(-6),
+          { role: 'user', content: text }
+        ]
+      })
+    });
+    const data = await resp.json();
+    const reply = data.content?.map(c => c.text || '').join('') || "I'm here to help with all your fashion questions! Try asking about a specific occasion or style. 💬";
+    conversationHistory.push({ role: 'user', content: text }, { role: 'assistant', content: reply });
+    removeTyping();
+    addMessage('ai', reply);
+  } catch {
+    removeTyping();
+    addMessage('ai', getLocalFashionReply(text));
+  }
+}
+
+function getLocalFashionReply(text) {
+  const t = text.toLowerCase();
+  if (t.includes('color') || t.includes('colour')) return `For your ${selectedSkinTone} skin tone, I'd recommend: warm earthy tones (terracotta, camel, rust), jewel tones (emerald, cobalt, amethyst), or classic neutrals (ivory, black, gold). The key is contrast and harmony with your undertones! ✨`;
+  if (t.includes('accessor')) return `Great accessories for your look: layered gold chains, statement earrings, a structured leather bag, and a watch. For shoes, try block heels or white sneakers depending on the occasion. 👑`;
+  if (t.includes('casual')) return `For casual looks with your profile, I love: high-waist straight-leg denim + a fitted tee, linen wide-leg trousers + a tank, or a co-ord set in warm tones. White sneakers tie everything together! 👟`;
+  if (t.includes('party')) return `For a party, go bold! A bodycon midi dress in a jewel tone, a satin co-ord set, or a sequin two-piece — all work beautifully. Gold accessories and a statement lip are non-negotiable. 🎉`;
+  if (t.includes('wedding') || t.includes('festive')) return `For weddings and festive occasions, think rich fabrics (velvet, silk, chiffon) in vibrant colors — royal blue, deep red, fuchsia, or gold. An anarkali, lehenga, or floor-length gown would be stunning! 👑`;
+  return `That's a great styling question! Based on your ${selectedSkinTone} skin tone and ${selectedBodyType} body type, I'd suggest focusing on fit and color harmony. Clothes that fit well and complement your undertones always look most polished. What occasion are you dressing for? 💬`;
+}
+
+function sendQuick(text) {
+  document.getElementById('chatInput').value = text;
+  sendChat();
+}
+
+function handleKey(e) { if (e.key === 'Enter') sendChat(); }
+
+// ============ HISTORY ============
+function loadHistory() {
+  const list = document.getElementById('historyList');
+  if (!sessionHistory.length) {
+    list.innerHTML = '<div style="font-size:12px;color:var(--text3);padding:8px 0;">No sessions yet</div>';
+    return;
+  }
+  list.innerHTML = sessionHistory.slice(0, 5).map(h => `
+    <div class="history-item" onclick="replayHistory(${h.id})">
+      <div class="history-dot"></div>
+      <div class="history-text">${cap(h.skinTone)} · ${cap(h.bodyType)} · ${cap(h.occasion)}</div>
+      <div class="history-time">${h.time}</div>
+    </div>`).join('');
+}
+
+function replayHistory(id) {
+  const entry = sessionHistory.find(h => h.id === id);
+  if (!entry) return;
+  addMessage('ai', null, { analysis: entry, outfits: entry.outfits });
+}
+
+// ============ UI INTERACTIONS ============
+document.getElementById('photoInput').addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    uploadedImageData = ev.target.result;
+    const preview = document.getElementById('previewImg');
+    preview.src = uploadedImageData;
+    preview.style.display = 'block';
+    const zone = document.getElementById('uploadZone');
+    zone.querySelector('.upload-icon').textContent = '✓';
+    zone.querySelector('h3').textContent = 'Photo ready!';
+    zone.querySelector('p').textContent = file.name;
+    zone.style.borderColor = 'var(--gold)';
+    addMessage('ai', "Gorgeous! Photo uploaded ✦ Now select your occasion and hit 'Analyze' to get your personalized outfit recommendations! 👗");
+  };
+  reader.readAsDataURL(file);
+});
+
+// Drag & drop
+const uploadZone = document.getElementById('uploadZone');
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault(); uploadZone.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) { document.getElementById('photoInput').files = e.dataTransfer.files; document.getElementById('photoInput').dispatchEvent(new Event('change')); }
+});
+
+// Skin tone swatches
+document.querySelectorAll('.st-swatch').forEach(sw => {
+  sw.addEventListener('click', () => {
+    document.querySelectorAll('.st-swatch').forEach(s => s.classList.remove('active'));
+    sw.classList.add('active');
+    selectedSkinTone = sw.dataset.tone;
+    document.getElementById('skinToneLabel').textContent = `Selected: ${cap(selectedSkinTone)}`;
+  });
+});
+
+// Chip groups
+document.querySelectorAll('#bodyTypeGroup .chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    document.querySelectorAll('#bodyTypeGroup .chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active'); selectedBodyType = chip.dataset.body;
+  });
+});
+document.querySelectorAll('#heightGroup .chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    document.querySelectorAll('#heightGroup .chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active'); selectedHeight = chip.dataset.h;
+  });
+});
+
+// ============ UTILS ============
+function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+</script>
+</body>
+</html>
